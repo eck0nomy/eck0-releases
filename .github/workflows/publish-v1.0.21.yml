@@ -2,26 +2,35 @@ name: Publish v1.0.21 on 2 Dec 2026
 
 on:
   schedule:
-    - cron: "0 17 2 12 *"    # 2 Dec, 17:00 UTC = 18:00 Swiss time
-    - cron: "30 17 2 12 *"   # second try, does nothing if already public
+    - cron: "13 16 2 12 *"   # 17:13 Swiss: starts early, waits until 17:58 Swiss
+    - cron: "37 16 2 12 *"   # 17:37 Swiss: second start, in case the first is dropped
+    - cron: "7 17 2 12 *"    # 18:07 Swiss: late fallback
+    - cron: "41 17 2 12 *"   # 18:41 Swiss: last fallback
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: publish-v1-0-21
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Publish draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          now=$(date -u +%s)
-          start=$(date -u -d "2026-12-02T17:00:00Z" +%s)
-          if [ "$now" -lt "$start" ]; then echo "Too early, nothing to do."; exit 0; fi
           draft=$(gh release view v1.0.21 --json isDraft -q .isDraft)
+          echo "isDraft=$draft"
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then echo "Manual run: check only, nothing published."; exit 0; fi
           if [ "$draft" != "true" ]; then echo "Already public."; exit 0; fi
+          target=$(date -u -d "2026-12-02T16:58:00Z" +%s)
+          if [ "$(date -u +%s)" -lt $((target - 7200)) ]; then echo "Too early, nothing to do."; exit 0; fi
+          while [ "$(date -u +%s)" -lt "$target" ]; do sleep 5; done
           gh release edit v1.0.21 --draft=false --latest
           gh release view v1.0.21 --json isDraft,publishedAt
