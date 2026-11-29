@@ -1,0 +1,27 @@
+name: Publish v1.0.21 on 2 Dec 2026
+
+on:
+  schedule:
+    - cron: "0 17 2 12 *"    # 2 Dec, 17:00 UTC = 18:00 Swiss time
+    - cron: "30 17 2 12 *"   # second try, does nothing if already public
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          now=$(date -u +%s)
+          start=$(date -u -d "2026-12-02T17:00:00Z" +%s)
+          if [ "$now" -lt "$start" ]; then echo "Too early, nothing to do."; exit 0; fi
+          draft=$(gh release view v1.0.21 --json isDraft -q .isDraft)
+          if [ "$draft" != "true" ]; then echo "Already public."; exit 0; fi
+          gh release edit v1.0.21 --draft=false --latest
+          gh release view v1.0.21 --json isDraft,publishedAt
